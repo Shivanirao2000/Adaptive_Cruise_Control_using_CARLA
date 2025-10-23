@@ -4,7 +4,6 @@ Here, you will design the controller for your for the adaptive cruise control sy
 """
 
 from mp1_simulator.simulator import Observation, Mode
-
 from typing import Tuple
 
 
@@ -12,6 +11,8 @@ from typing import Tuple
 class Controller:
     def __init__(self, distance_threshold: float):
         self.distance_threshold = distance_threshold
+        self.response_time = 0.1
+        self.delay = 0.1
 
     def run_step(self, obs: Observation) -> Tuple[float, Mode]:
         """This is the main run step of the controller.
@@ -32,7 +33,24 @@ class Controller:
         ego_velocity = obs.ego_velocity
         desired_speed = obs.desired_speed
         dist_to_lead = obs.distance_to_lead
+        
+        accel = (desired_speed - ego_velocity) / self.response_time
+        # Clip acceleration to valid range
+        accel = max(-10.0, min(10.0, accel))
+        
+        achievable_velocity = ego_velocity + accel * (self.response_time + self.delay)
+        achievable_distance = achievable_velocity * (0.1) + 0.5 * accel * (0.1**2)
 
-        # Do your magic...
+        if achievable_velocity == 0:
+            accel *= 1.75
+        if dist_to_lead - (achievable_velocity+1) * achievable_distance > self.distance_threshold:
+            mode = Mode.CRUISING
+        else:
+            # Car too close, make sure follow at safe distance 
+            mode = Mode.FOLLOWING
+            accel = -10.0  
 
-        return (-10.0, Mode.FOLLOWING)
+        # Clip acceleration to valid range
+        accel = max(-10.0, min(10.0, accel))
+
+        return accel, mode
