@@ -1,17 +1,28 @@
-Mini-Project 1: Adaptive Cruise Control in CARLA
+Adaptive Cruise Control using CARLA
 =================================================
 
 ## Overview
 
-In this homework, we will design an adaptive cruise control (ACC) system. An ego car (host car) equipped with ACC typically has a sensor, such as radar, that estimates the distance to the vehicle in front (lead car) of the same lane.
+This project implements an **Adaptive Cruise Control (ACC)** system in the **CARLA autonomous driving simulator**.  
+The goal is to design a closed-loop vehicle controller that automatically adjusts throttle and braking to maintain a safe following distance from a lead vehicle while achieving a desired cruise speed.
 
-The basic operation of ACC is as follows: the driver sets a desired cruise speed `desired_speed` that is assumed to be constant across this project. If the distance between the host car and the lead car is greater than a certain threshold, then the host car attempts to travel at the desired cruise speed. If the distance between the host car and the lead car is less than that, then the host car tries to maintain at least a safe distance `distance_threshold` from the lead car.
+An ego (host) car equipped with ACC typically uses a sensor such as radar to estimate the distance to the vehicle ahead in the same lane.  
+The controller operates as follows:
 
-The inputs to the ACC are the desired cruise speed for the host car, the estimated distance between the lead car and the host car, and the host car's velocity. The output of the ACC-based controller is the control signal for throttle/brakes of the host car and the current operation mode: either "cruising" or "following".
+- If the distance between the host and lead car exceeds a predefined threshold, the ego vehicle travels at the desired cruise speed `desired_speed`.  
+- If the distance becomes smaller than the safe threshold `distance_threshold`, the host car reduces speed to maintain safe spacing.
 
-## Task
+The controller receives three key inputs:
+- Desired cruise speed of the ego car  
+- Estimated distance to the lead car  
+- Ego vehicle’s current velocity  
 
-You are given a project with the structure:
+Based on these observations, the system outputs:
+1. A throttle/brake control signal (in the range `-10.0` to `10.0`)  
+2. The current operating mode — either **"cruising"** or **"following"**
+
+
+## Project Structure
 ```
 csci513-miniproject1/
 ├── Carla.def
@@ -37,102 +48,139 @@ csci513-miniproject1/
 └── setup.py
 ```
 
-To get started, we are providing a skeleton of a closed loop system in this package.
-The files in `mp1_simulator` interfaces with CARLA to simulate the ego and lead cars.
-The primary control logic for the ego car is contained within the `mp1_controller` directory.
+The package is structured as a **closed-loop control system** integrating a simulated environment and controller logic:
 
-To assist in your control design, the `controller.py` contains a template of a controller. Your task is to edit the `Controller` class in `controller.py` such that the `run_step` function takes in an `Observation` (consisting of the desired cruise speed for the host car, estimated distance between the lead car and the host car, and the host car's velocity), and outputs a tuple with the acceleration control value between `-10.0` and `10.0` (in unit-less control inputs) and the operation mode enum. The acceleration control input is internally used to set the throttle and brakes for the ego vehicle.
+- The `mp1_simulator` module interfaces with **CARLA** to simulate the ego and lead vehicles.  
+- The `mp1_controller` module defines the control policy that governs the ego car’s throttle and braking.  
+- The `mp1_evaluation` module provides a framework for analyzing controller performance and safety using **Signal Temporal Logic (STL)** monitors.
+
+The core logic resides in `mp1_controller/controller.py`, which implements the `Controller` class.  
+The `run_step()` function processes sensor observations and outputs control commands that determine the ego car’s dynamic behavior.
 
 
 ## Setup
 
-There are two ways to setup the project. The first method uses direct system installation, and the second method uses Docker. Both of these methods require a GPU. If you dont have access to a GPU, refer to [HPC instructions](HPC-Instructions.md) to use HPC for working on the project.
+This project can be run in two ways:
+1. **Direct system installation**  
+2. **Docker-based setup**
 
-For local installations, follow the instructions below:
+Both methods require a GPU.  
+If you do not have a local GPU available, refer to the [HPC setup instructions](HPC-Instructions.md) for running on high-performance computing environments.
 
-These instructions assume you have some Linux device. If you are using Windows, check out [Windows Subsystem for
-Linux](https://docs.microsoft.com/en-us/windows/ai/directml/gpu-cuda-in-wsl).
+## Prerequisites
 
+- Python ≥ 3.8  
+- GNU Make  
 
-In all instances, you need to have the following prerequisite packages installed:
-
-1. Python >= 3.8
-2. GNU Make
-
-
-### The direct way
-
-You will need to install CARLA (version 0.9.15). Follow the [instructions](https://carla.readthedocs.io/en/0.9.15/start_quickstart/) in the linked page for your specific platform.
-You will also need its [additional assets](https://carla.readthedocs.io/en/0.9.15/start_quickstart/#import-additional-assets).
-
-*IMPORTANT:* Remember to verify that you are installing version 0.9.15
+If using **Windows**, it is recommended to use [Windows Subsystem for Linux (WSL)](https://docs.microsoft.com/en-us/windows/ai/directml/gpu-cuda-in-wsl).
 
 
-### The Docker way
+### 1. Direct Installation
 
-1. Install [Docker](https://docs.docker.com/get-docker/).
-2. Install [`nvidia-docker2`][nvidia-docker2] container runtime to allow `docker` to use GPUs during execution.
-3. Install GNU Make
-4. Run `make build` to build the Docker image.
+Install **CARLA 0.9.15** following the [official quickstart guide](https://carla.readthedocs.io/en/0.9.15/start_quickstart/).  
+Ensure that you also download the [additional assets](https://carla.readthedocs.io/en/0.9.15/start_quickstart/#import-additional-assets).
 
-  *NOTE:* Docker requires root privileges, so keep an eye out for the `sudo` prompt.
+> **Note:** Always verify that you are using CARLA version 0.9.15.
 
-[nvidia-docker2]: https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html#installation-guide
 
-### Common for both of the above
+### 2. Docker Setup
 
-From the current project directory, run
+1. Install [Docker](https://docs.docker.com/get-docker/).  
+2. Install the [`nvidia-docker2`](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html#installation-guide) runtime to enable GPU acceleration.  
+3. Ensure `GNU Make` is installed.  
+4. Build the Docker image:  
+   ```bash
+   make build
+   ```
+   
+## Installation
 
-```shell
-$ pip install -e .
-```
-This command will install the project dependencies, and allow you to run the simulations easily. If this command fails with an error similar to `ERROR: Could not find a version that satisfies the requirement carla==0.9.15 (from versions: 0.9.5)` you must first update pip with `pip install --upgrade pip` or `conda update pip`
+From the project root directory, install dependencies:
 
-## Running the simulations.
-
-To run the simulations, you will need to have 2 terminals opened.
-
-1. In the first terminal window, start the Carla server:
-  - *Docker way:*
-    - simply run `make run-carla`.
-
-  - *Direct way:*
-    - Change directory to the CARLA root folder  
-    - Run  
-    ```shell
-    $ ./CarlaUE4.sh -RenderOffScreen
-    ```
-
-2. In the other terminal, go to the project root folder to start the controller:
-```shell
-$ python3 -m mp1_simulator test_data/*
+```bash
+pip install -e
 ```
 
-You can also run the following to see what options you have for the controller.
-```shell
-$ python3 -m mp1_simulator --help
+If installation fails with an error like:
+```
+ERROR: Could not find a version that satisfies the requirement carla==0.9.15
+```
+update your package manager:
+```
+pip install --upgrade pip  # or conda update pip
 ```
 
-When you run the script, it will save a CSV file in the `logs/` directory for every episode.
-These CSV files (or _traces_) are a recording of the simulation consisting of only the state variables we deem necessary for evaluating your design.
-For every episode you will also have a video recorded by the on-board camera saved in `vids/` directory. You can use these to better understand the behavior of your controller.
+## Running the Simulation
 
-## Evaluating your design
+The simulation requires two active terminal sessions:
 
-In this assignment, we will use Signal Temporal Logic (STL) requirements to ensure the
-correctness of the controller. To do this, we use the [RT-AMT][rtamt] package (installed
-automatically) to define offline monitors for your controller.
+### 1. Start the CARLA Server
 
-[rtamt]: https://github.com/nickovic/
-
-To evaluate the traces you've captured for your controller, simply run the following
-command:
-```shell
-$ python3 -m mp1_evaluation <list of log files>
+Docker method:
 ```
-where `<list of log files>` is a placeholder for all the CSV files you need to evaluate.
-An example (assuming you are saving the files in `logs/` directory) would be:
-```shell
-$ python3 -m mp1_evaluation logs/*
+make run-carla
 ```
-which will evaluate all the files in that directory.
+
+Direct method:
+```
+cd /path/to/CARLA_0.9.15
+./CarlaUE4.sh -RenderOffScreen
+```
+
+### 2. Launch the Controller
+
+From the project root directory:
+```
+python3 -m mp1_simulator test_data/*
+```
+
+To view available controller options:
+```
+python3 -m mp1_simulator --help
+```
+
+Each simulation run generates:
+
+A CSV log in the logs/ directory containing state variable traces.
+
+A video file in the vids/ directory showing the ego vehicle’s perspective.
+
+These outputs allow you to visualize and analyze the controller’s behavior across multiple scenarios.
+
+## Evaluation
+
+Controller performance is evaluated using Signal Temporal Logic (STL) to ensure compliance with safety and comfort requirements.
+The evaluation process uses the RT-AMT
+ library for formal trace analysis.
+
+To evaluate all simulation traces:
+```
+python3 -m mp1_evaluation logs/*
+```
+
+This command automatically monitors controller behavior across runs and reports quantitative STL satisfaction metrics, providing a rigorous measure of safety and responsiveness.
+
+## Key Features
+
+Adaptive cruise control logic using closed-loop feedback
+
+Integration with CARLA 0.9.15 for realistic vehicle simulation
+
+STL-based safety and performance evaluation
+
+GPU-enabled execution via Docker or HPC
+
+Modular Python architecture for easy experimentation and tuning
+
+## Future Improvements
+
+Integration with learning-based or predictive control methods
+
+Real-time sensor noise modeling
+
+Reinforcement learning–based adaptive tuning of control parameters
+
+## License
+
+This project is released under the MIT License.
+You are free to use, modify, and distribute it with attribution.
